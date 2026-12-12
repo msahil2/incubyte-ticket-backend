@@ -1,0 +1,16 @@
+services:
+  take_home_mongo:
+    image: mongo:9.0.9
+    container_name: take_home_mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: takehomeuser
+      MONGO_INITDB_ROOT_PASSWORD: TakeHome@123
+      MONGO_INITDB_DATABASE: takehomedb
+    volumes:
+      - mongo_volume:/data/db
+
+volumes:
+  mongo_volume:
