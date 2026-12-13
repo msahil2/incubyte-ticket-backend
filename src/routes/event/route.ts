@@ -21,6 +21,12 @@ eventRouter.get(
     eventHandlers.searchEvents
 );
 
+eventRouter.post(
+    "/",
+    authMiddleware,
+    eventHandlers.createEvent
+);
+
 eventRouter.put(
     "/:id",
     authMiddleware,

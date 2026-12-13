@@ -9,6 +9,9 @@ import router from "./routes/index.js";
 import { configService } from "./service/config/index.js";
 import { mongoService } from "./service/mongoService.js";
 
+// seed
+import { seedEventsIfEmpty } from "./seed/events.seed.js";
+
 // middlewares
 import { requestIdMiddleware } from "./middleware/requestId.middleware.js";
 import { errorMiddleware } from "./middleware/error.middleware.js";
@@ -22,9 +25,6 @@ app.use(cors({
 }));
 app.use(helmet());
 
-// database
-(async () => await mongoService.establishConnection())();
-
 // register routes
 app.use('/api/v1', router);
 
@@ -32,9 +32,28 @@ app.use('/api/v1', router);
 app.use(errorMiddleware);
 
 const port = configService.get('PORT');
-app.listen(port, () => {
-    console.info(`Server started running... ${port}`);
-});
+
+const bootstrap = async () => {
+    // database
+    try {
+        await mongoService.establishConnection();
+
+        // Seed sample events only when the collection is empty.
+        // Set SEED_EVENTS=false to skip it entirely.
+        if (process.env.SEED_EVENTS !== "false") {
+            await seedEventsIfEmpty();
+        }
+    } catch (error) {
+        // Keep serving so the API can report the problem instead of dying.
+        console.error("Database bootstrap failed", error);
+    }
+
+    app.listen(port, () => {
+        console.info(`Server started running... ${port}`);
+    });
+};
+
+void bootstrap();
 
 // graceful shutdown
 process.addListener('SIGINT', () => {

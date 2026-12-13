@@ -6,6 +6,7 @@ import EventModel from "../../models/event.model.js";
 import BookingModel from "../../models/booking.model.js";
 import { createError, getAuthenticatedUser } from "../../utils/routeUtil.js";
 import { EVENT_CATEGORIES } from "../../types/constant.js";
+import { createEventSchema } from "../../domains/events/schema.js";
 
 type AppError = Error & { statusCode: number };
 
@@ -136,6 +137,66 @@ const searchEvents = async (
             total,
         });
     } catch (error) {
+        next(error);
+    }
+};
+
+const createEvent = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+): Promise<void> => {
+    try {
+        const authPayload = getAuthPayload(req);
+
+        if (!authPayload) {
+            throw createError(
+                "Authentication required",
+                401,
+                "UNAUTHORIZED"
+            );
+        }
+
+        if (authPayload.role !== "admin") {
+            throw createError("Admin access required", 403, "FORBIDDEN");
+        }
+
+        const parsed = createEventSchema.safeParse(req.body);
+
+        if (!parsed.success) {
+            throw createError(
+                parsed.error.issues[0]?.message ?? "Validation failed",
+                400,
+                "VALIDATION_ERROR"
+            );
+        }
+
+        const user = await getAuthenticatedUser(req as any);
+
+        const event = await EventModel.create({
+            ...parsed.data,
+            createdBy: user._id.toString(),
+        });
+
+        res.status(201).json({
+            message: "Event created successfully",
+            data: event,
+        });
+    } catch (error) {
+        if (error instanceof mongoose.Error.ValidationError) {
+            next(createError(error.message, 400, "VALIDATION_ERROR"));
+            return;
+        }
+
+        if (
+            error instanceof Error &&
+            "code" in error &&
+            error.code === 11000
+        ) {
+            next(createError("Event code already exists", 409));
+            return;
+        }
+
         next(error);
     }
 };
@@ -463,6 +524,7 @@ const addSeats = async (
 export default {
     getEvents,
     searchEvents,
+    createEvent,
     updateEvent,
     deleteEvent,
     bookTickets,

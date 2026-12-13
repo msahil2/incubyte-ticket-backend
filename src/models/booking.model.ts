@@ -14,14 +14,16 @@ interface Booking {
 const schema = new mongoose.Schema<Booking>({
     user: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "User",
+        // Must match the name used in `mongoose.model(...)` (see user.model.ts).
+        ref: "user",
         required: true,
         index: true,
     },
 
     event: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "Event",
+        // Must match the name used in `mongoose.model(...)` (see event.model.ts).
+        ref: "event",
         required: true,
         index: true,
     },

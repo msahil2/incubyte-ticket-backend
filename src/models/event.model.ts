@@ -14,7 +14,7 @@ const schema = new mongoose.Schema<Event>({
         validate: { validator: Number.isInteger, message: 'must be a whole number' }
     },
     totalSeats: { type: Number, required: true, min: 0 },
-    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'user' },
 }, { timestamps: true });
 
 schema.index({ category: 1, dateTime: 1 });
