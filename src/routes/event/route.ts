@@ -1,9 +1,10 @@
+
 import express from "express";
 
 // handlers
 import eventHandlers from "./handler.js";
 
-import {authMiddleware} from "../../middleware/auth.middleware.js";
+import { authMiddleware } from "../../middleware/auth.middleware.js";
 import type { RouteInfo } from "../../types.js";
 
 const eventRouter = express.Router();
@@ -32,7 +33,19 @@ eventRouter.delete(
     eventHandlers.deleteEvent
 );
 
+eventRouter.post(
+    "/:id/book",
+    authMiddleware,
+    eventHandlers.bookTickets
+);
+
+eventRouter.post(
+    "/:id/add-seats",
+    authMiddleware,
+    eventHandlers.addSeats
+);
+
 export const eventRouteInfo: RouteInfo = {
-    path: '/events',
+    path: "/events",
     route: eventRouter,
-}
+};

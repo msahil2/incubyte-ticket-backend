@@ -229,9 +229,36 @@ const deleteEvent = async (
     }
 };
 
+
+const bookTickets = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+): Promise<void> => {
+    try {
+        res.status(201).json({});
+    } catch (error) {
+        next(error);
+    }
+};
+
+const addSeats = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+): Promise<void> => {
+    try {
+        res.status(200).json({});
+    } catch (error) {
+        next(error);
+    }
+};
+
 export default {
     getEvents,
     searchEvents,
     updateEvent,
     deleteEvent,
+    bookTickets,
+    addSeats,
 };
