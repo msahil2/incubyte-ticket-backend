@@ -1,0 +1,1 @@
+export const EVENT_CATEGORIES = ['concert', 'conference', 'sports', 'theatre'];

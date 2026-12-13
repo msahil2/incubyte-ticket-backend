@@ -1,22 +1,49 @@
 import { z } from "zod";
 
-const passwordSchema = z.string().min(1).max(15);
-const emailSchema = z.email().min(1);
+export const createUserSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "Name must be at least 2 characters")
+    .max(80, "Name cannot exceed 80 characters"),
 
-export const User = z.object({
-    id: z.any(),
-    firstName: z.string().min(1),
-    lastName: z.string().min(1),
-    email: emailSchema,
-    password: passwordSchema,
+  email: z
+    .email()
+    .trim()
+    .toLowerCase(),
+
+  passwordHash: z.string().min(1, "Password hash is required"),
+
+  role: z.enum(["user", "admin"]).default("user"),
 });
-export type User = z.infer<typeof User>;
+export type CreateUserSchema = z.infer<typeof createUserSchema>;
 
-
-export const createUser = z.object({
-    firstName: z.string().min(1),
-    lastName: z.string().min(1),
-    email: emailSchema,
-    password: passwordSchema,
+export const readUserSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.email(),
+  role: z.enum(["user", "admin"]).default("user"),
+  createdAt: z.date(),
+  updatedAt: z.date(),
 });
-export type CreateUser = z.infer<typeof createUser>;
+export type ReadUserSchema = z.infer<typeof readUserSchema>;
+
+export const updateUserSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(2, "Name must be at least 2 characters")
+      .max(80, "Name cannot exceed 80 characters")
+      .optional(),
+
+    email: z
+      .email()
+      .trim()
+      .toLowerCase()
+      .optional(),
+
+    role: z.enum(["user", "admin"]).optional(),
+  })
+  .strict();
+  export type UpdateUserSchema = z.infer<typeof updateUserSchema>;
