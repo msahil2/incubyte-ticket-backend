@@ -12,7 +12,7 @@ export const createUserSchema = z.object({
     .trim()
     .toLowerCase(),
 
-  passwordHash: z.string().min(1, "Password hash is required"),
+  password: z.string().min(1, "Password is required"),
 
   role: z.enum(["user", "admin"]).default("user"),
 });
@@ -47,3 +47,5 @@ export const updateUserSchema = z
   })
   .strict();
   export type UpdateUserSchema = z.infer<typeof updateUserSchema>;
+
+  export type UserJwtPayload = Omit<CreateUserSchema, 'password'>;

@@ -1,0 +1,19 @@
+Area	Test	Expected
+Registration	Valid user registration	201
+Registration	Missing required fields	400
+Registration	Invalid email	400
+Registration	Weak/invalid password	400
+Registration	Duplicate email	409
+Registration	Password stored as Argon2 hash	Pass
+Registration	Password not returned in response	Pass
+Registration	Tokens generated	Pass
+Login	Valid credentials	201 (your current implementation)
+Login	Unknown email	404
+Login	Incorrect password	401
+Login	Missing email/password	400
+Login	Invalid email	400
+Login	Password not returned	Pass
+Login	Access + refresh tokens returned	Pass
+Security	Tokens are non-empty strings	Pass
+Security	Access and refresh tokens are distinct	Pass
+Security	User's password is not exposed	Pass

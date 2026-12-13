@@ -7,7 +7,7 @@ const schema = new mongoose.Schema<User>({
         type: String, required: true, unique: true, lowercase: true, trim: true,
         match: /^\S+@\S+\.\S+$/
     },
-    passwordHash: { type: String, required: true, select: false },
+    password: { type: String, required: true, select: false },
     role: { type: String, enum: ['user', 'admin'], default: 'user', required: true },
 }, { timestamps: true });
 

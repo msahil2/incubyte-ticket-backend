@@ -1,5 +1,5 @@
-import * as jwt from "jsonwebtoken";
-import type { User } from "./schema.js";
+import jwt from "jsonwebtoken";
+import type { UserJwtPayload } from "./schema.js";
 
 // service
 import { configService, type ConfigService } from "../../service/config/index.js";
@@ -12,35 +12,40 @@ export enum TokenType {
 export class JwtService {
     constructor(private readonly configService: ConfigService) {}
 
-    public generateAccessToken(payload: User): String {
+    public generateAccessToken(payload: UserJwtPayload): string {
         const secret = this.configService.get('ACCESS_TOKEN_SECRET');
         return jwt.sign(payload, secret, {
             issuer: 'backend',
-            expiresIn: '10m',
+            expiresIn: '30m',
+            algorithm: 'HS512',
             header: {
-                typ: TokenType.ACCESS,
-                alg: 'PS512'
+                alg: 'HS512',
+                typ: TokenType.ACCESS
             }
-        }) as string;
+        });
     }
 
     public validateAccessToken<T>(tokenType: keyof typeof TokenType, token: string): T {
         const secret = this.configService.get(
-            tokenType === 'ACCESS' ? 'ACCESS_TOKEN_SECRET' : 'REFRESH_TOKEN_SECRET');
-        return jwt.verify(token, secret) as T;
+            tokenType === 'ACCESS' ? 'ACCESS_TOKEN_SECRET' : 'REFRESH_TOKEN_SECRET'
+        );
+        return jwt.verify(token, secret, {
+            algorithms: ['HS512']
+        }) as T;
     }
 
-    public generateRefreshToken(payload: User): string {
+    public generateRefreshToken(payload: UserJwtPayload): string {
         const secret = this.configService.get('REFRESH_TOKEN_SECRET');
         return jwt.sign(payload, secret, {
             issuer: 'backend',
             expiresIn: '2d',
+            algorithm: 'HS512',
             header: {
-                typ: TokenType.REFRESH,
-                alg: 'PS512'
+                alg: 'HS512',
+                typ: TokenType.REFRESH
             }
-        }) as string;
+        });
     }
 }
 
-const jwtService = new JwtService(configService);
+export const jwtService = new JwtService(configService);

@@ -11,6 +11,7 @@ import { mongoService } from "./service/mongoService.js";
 
 // middlewares
 import { requestIdMiddleware } from "./middleware/requestId.middleware.js";
+import { errorMiddleware } from "./middleware/error.middleware.js";
 
 const app = express();
 
@@ -26,6 +27,9 @@ app.use(helmet());
 
 // register routes
 app.use('/api/v1', router);
+
+// error handling
+app.use(errorMiddleware);
 
 const port = configService.get('PORT');
 app.listen(port, () => {
