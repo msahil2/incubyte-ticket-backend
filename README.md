@@ -1,4 +1,4 @@
-# EventHub Backend
+# Incubyte Take Home Assignment Backend
 
 Express + TypeScript + MongoDB API for the EventHub ticket-booking take-home assignment. It handles user registration/login, event CRUD, ticket booking, seat management, and booking cancellation.
 
