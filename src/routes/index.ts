@@ -1,4 +1,4 @@
-import express, { Router } from 'express';
+import express from 'express';
 import type { RouteInfo } from '../types.js';
 
 const router = express.Router();
@@ -6,11 +6,13 @@ const router = express.Router();
 // routes
 import { healthRouterInfo } from './health.route.js';
 import { authRouterInfo } from './auth/route.js';
+import { eventRouteInfo } from './event/route.js';
 
 // routes
 const routes: RouteInfo[] = [
     healthRouterInfo,
     authRouterInfo,
+    eventRouteInfo,
 ];
 
 routes.forEach(({ path, route }) => {
