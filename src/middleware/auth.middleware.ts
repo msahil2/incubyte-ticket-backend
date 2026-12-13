@@ -2,19 +2,37 @@ import type { Request, Response, NextFunction } from "express";
 import { jwtService } from "../domains/users/jwt.js";
 import { type UserJwtPayload } from "../domains/users/schema.js";
 
-export const authMiddleware = async (req: Request, res: Response, next: NextFunction) => {
+const authMiddleware = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+): Promise<void> => {
     const authHeader = req.headers.authorization;
+
     if (!authHeader || authHeader.length === 0) {
-        return res.status(403).json({ message: 'Forbidden' });
+        res.status(403).json({ message: "Forbidden" });
+        return;
     }
-    const accessToken = authHeader.split(' ')[1];
+
+    const accessToken = authHeader.split(" ")[1];
+
     if (!accessToken || accessToken.length === 0) {
-        return res.status(400).json({ message: 'Bad Request' });
+        res.status(400).json({ message: "Bad Request" });
+        return;
     }
+
     try {
-        jwtService.validateAccessToken<UserJwtPayload>('ACCESS', accessToken);
+        const payload = jwtService.validateAccessToken<UserJwtPayload>(
+            "ACCESS",
+            accessToken
+        );
+
+        (req as Request & { user?: UserJwtPayload }).user = payload;
+
         next();
     } catch (error) {
-        return res.status(403).json({ message: 'Forbidden' });
+        res.status(403).json({ message: "Forbidden" });
     }
-}
+};
+
+export { authMiddleware };

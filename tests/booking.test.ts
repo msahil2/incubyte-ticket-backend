@@ -69,7 +69,14 @@ describe("Booking Cancellation API Integration Tests", () => {
             tickets,
             ticketPriceAtBooking: 1500,
             totalPrice: tickets * 1500,
+            bookedAt: new Date(),
             status: "confirmed",
+        });
+
+        await EventModel.findByIdAndUpdate(event, {
+            $inc: {
+                seatsAvailable: -tickets,
+            },
         });
 
         return booking;
@@ -161,6 +168,9 @@ describe("Booking Cancellation API Integration Tests", () => {
                 role: "user",
             });
 
+            const eventBefore = await EventModel.findById(eventId);
+            const seatsBefore = eventBefore?.seatsAvailable;
+
             const response = await request(app)
                 .post(`/api/v1/bookings/${bookingId}/cancel`)
                 .set("Authorization", `Bearer ${anotherUser.token}`);
@@ -171,7 +181,7 @@ describe("Booking Cancellation API Integration Tests", () => {
             const event = await EventModel.findById(eventId);
 
             expect(booking?.status).toBe("confirmed");
-            expect(event?.seatsAvailable).toBe(100);
+            expect(event?.seatsAvailable).toBe(seatsBefore);
         });
 
         it("should reject cancellation after the event has started", async () => {

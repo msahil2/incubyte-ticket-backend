@@ -3,21 +3,34 @@ import type { Request, Response, NextFunction } from "express";
 import mongoose from "mongoose";
 
 import EventModel from "../../models/event.model.js";
+import BookingModel from "../../models/booking.model.js";
+import { createError, getAuthenticatedUser } from "../../utils/routeUtil.js";
 import { EVENT_CATEGORIES } from "../../types/constant.js";
 
-const createError = (message: string, statusCode: number): Error & { statusCode: number } => {
-    const error = new Error(message) as Error & { statusCode: number };
-    error.statusCode = statusCode;
-    return error;
+type AppError = Error & { statusCode: number };
+
+type AuthPayload = {
+    email: string;
+    role: string;
 };
 
 const isValidObjectId = (id: string): boolean => {
     return mongoose.Types.ObjectId.isValid(id);
 };
 
+const getAuthPayload = (req: Request): AuthPayload | undefined => {
+    return (req as Request & { user?: AuthPayload }).user;
+};
+
 const getPagination = (req: Request) => {
-    const page = Math.max(1, Number.parseInt(req.query.page as string, 10) || 1);
-    const requestedLimit = Number.parseInt(req.query.limit as string, 10) || 20;
+    const page = Math.max(
+        1,
+        Number.parseInt(req.query.page as string, 10) || 1
+    );
+
+    const requestedLimit =
+        Number.parseInt(req.query.limit as string, 10) || 20;
+
     const limit = Math.min(Math.max(1, requestedLimit), 100);
     const skip = (page - 1) * limit;
 
@@ -159,7 +172,10 @@ const updateEvent = async (
         }
 
         if (Object.keys(updateData).length === 0) {
-            throw createError("No valid fields provided for update", 400);
+            throw createError(
+                "No valid fields provided for update",
+                400
+            );
         }
 
         if (
@@ -173,7 +189,7 @@ const updateEvent = async (
             id,
             { $set: updateData },
             {
-                new: true,
+                returnDocument: "after",
                 runValidators: true,
             }
         );
@@ -229,15 +245,135 @@ const deleteEvent = async (
     }
 };
 
-
 const bookTickets = async (
     req: Request,
     res: Response,
     next: NextFunction
 ): Promise<void> => {
+    let reservedEventId: string | undefined;
+    let reservedTickets = 0;
+
     try {
-        res.status(201).json({});
+        const { id } = req.params;
+        const { tickets } = req.body;
+
+        if (typeof id !== "string" || !isValidObjectId(id)) {
+            throw createError("Invalid event ID", 400);
+        }
+
+        if (
+            typeof tickets !== "number" ||
+            !Number.isInteger(tickets) ||
+            tickets < 1
+        ) {
+            throw createError(
+                "tickets must be a whole number of at least 1",
+                400,
+                "INVALID_TICKET_COUNT"
+            );
+        }
+
+        const user = await getAuthenticatedUser(req as any);
+        const event = await EventModel.findById(id);
+
+        if (!event) {
+            throw createError(
+                "Event not found",
+                404,
+                "EVENT_NOT_FOUND"
+            );
+        }
+
+        if (event.dateTime <= new Date()) {
+            throw createError(
+                "This event has already started",
+                409,
+                "EVENT_ALREADY_STARTED"
+            );
+        }
+
+        const ticketPriceAtBooking = event.ticketPrice;
+        const totalPrice = ticketPriceAtBooking * tickets;
+
+        const reservedEvent = await EventModel.findOneAndUpdate(
+            {
+                _id: id,
+                dateTime: { $gt: new Date() },
+                seatsAvailable: { $gte: tickets },
+            },
+            {
+                $inc: {
+                    seatsAvailable: -tickets,
+                },
+            },
+            {
+                returnDocument: "after",
+            }
+        );
+
+        if (!reservedEvent) {
+            const currentEvent = await EventModel.findById(id);
+
+            if (!currentEvent) {
+                throw createError(
+                    "Event not found",
+                    404,
+                    "EVENT_NOT_FOUND"
+                );
+            }
+
+            if (currentEvent.dateTime <= new Date()) {
+                throw createError(
+                    "This event has already started",
+                    409,
+                    "EVENT_ALREADY_STARTED"
+                );
+            }
+
+            throw createError(
+                `Only ${currentEvent.seatsAvailable} seat(s) available`,
+                400,
+                "INSUFFICIENT_SEATS"
+            );
+        }
+
+        reservedEventId = id;
+        reservedTickets = tickets;
+
+        const booking = await BookingModel.create({
+            user: user._id,
+            event: reservedEvent._id,
+            tickets,
+            ticketPriceAtBooking,
+            totalPrice,
+            bookedAt: new Date(),
+            status: "confirmed",
+        });
+
+        res.status(201).json(booking);
     } catch (error) {
+        if (reservedEventId && reservedTickets > 0) {
+            await EventModel.findByIdAndUpdate(
+                reservedEventId,
+                {
+                    $inc: {
+                        seatsAvailable: reservedTickets,
+                    },
+                }
+            );
+        }
+
+        if (error instanceof mongoose.Error.ValidationError) {
+            next(
+                createError(
+                    error.message,
+                    400,
+                    "VALIDATION_ERROR"
+                )
+            );
+            return;
+        }
+
         next(error);
     }
 };
@@ -248,8 +384,78 @@ const addSeats = async (
     next: NextFunction
 ): Promise<void> => {
     try {
-        res.status(200).json({});
+        const { id } = req.params;
+        const { seats } = req.body;
+
+        if (typeof id !== "string" || !isValidObjectId(id)) {
+            throw createError("Invalid event ID", 400);
+        }
+
+        if (
+            typeof seats !== "number" ||
+            !Number.isInteger(seats) ||
+            seats < 1
+        ) {
+            throw createError(
+                "seats must be a whole number of at least 1",
+                400,
+                "VALIDATION_ERROR"
+            );
+        }
+
+        const authPayload = getAuthPayload(req);
+
+        if (!authPayload) {
+            throw createError(
+                "Authentication required",
+                401,
+                "UNAUTHORIZED"
+            );
+        }
+
+        if (authPayload.role !== "admin") {
+            throw createError(
+                "Admin access required",
+                403,
+                "FORBIDDEN"
+            );
+        }
+
+        const updatedEvent = await EventModel.findByIdAndUpdate(
+            id,
+            {
+                $inc: {
+                    seatsAvailable: seats,
+                    totalSeats: seats,
+                },
+            },
+            {
+                returnDocument: "after",
+                runValidators: true,
+            }
+        );
+
+        if (!updatedEvent) {
+            throw createError(
+                "Event not found",
+                404,
+                "EVENT_NOT_FOUND"
+            );
+        }
+
+        res.status(200).json(updatedEvent);
     } catch (error) {
+        if (error instanceof mongoose.Error.ValidationError) {
+            next(
+                createError(
+                    error.message,
+                    400,
+                    "VALIDATION_ERROR"
+                )
+            );
+            return;
+        }
+
         next(error);
     }
 };
